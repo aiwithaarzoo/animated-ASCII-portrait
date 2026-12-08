@@ -18,7 +18,14 @@
     <p class="small">or drop one anywhere on this page</p>
   </div>
 
-  <div id="toast" hidden></div>
+  <div id="controls" aria-label="Portrait controls">
+    <button type="button" class="ctrl-btn" id="btn-theme" title="Toggle theme (T)">Theme</button>
+    <button type="button" class="ctrl-btn" id="btn-photo" title="Choose a photo">Photo</button>
+    <button type="button" class="ctrl-btn" id="btn-replay" title="Replay reveal (R)" hidden>Replay</button>
+    <button type="button" class="ctrl-btn" id="btn-save" title="Save PNG (S)" hidden>Save</button>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="portrait.js"></script>
   <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->

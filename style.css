@@ -19,22 +19,52 @@ body[data-theme="paper"] { background: #f2f2f2; }
   align-items: center;
   justify-content: center;
   gap: 14px;
+  padding: 24px;
   text-align: center;
-  font: 15px/1.6 ui-monospace, Menlo, monospace;
+  font: clamp(13px, 3.2vw, 15px)/1.6 ui-monospace, Menlo, monospace;
   color: #e9e9e9;
+  background: radial-gradient(circle at center, rgba(5, 5, 10, 0.58) 0%, rgba(5, 5, 10, 0.15) 65%, transparent 100%);
+  pointer-events: none;
+}
+#welcome > * { pointer-events: auto; }
+body[data-theme="paper"] #welcome {
+  color: #1a1a1f;
+  background: radial-gradient(circle at center, rgba(242, 242, 245, 0.72) 0%, rgba(242, 242, 245, 0.2) 65%, transparent 100%);
 }
 #welcome[hidden], #toast[hidden] { display: none; }
-#welcome h1 { font-size: 28px; letter-spacing: 0.08em; }
-#welcome .small { color: #888; font-size: 13px; }
+#welcome h1 {
+  font-size: clamp(22px, 5.2vw, 34px);
+  letter-spacing: 0.08em;
+  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #f472b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+body[data-theme="paper"] #welcome h1 {
+  background: linear-gradient(135deg, #0284c7 0%, #4f46e5 50%, #db2777 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+#welcome .small { color: #9ca3af; font-size: 13px; }
+body[data-theme="paper"] #welcome .small { color: #4b5563; }
 .button {
   margin-top: 8px;
-  padding: 10px 22px;
-  border: 1px solid #e9e9e9;
+  padding: 11px 26px;
+  border: 1px solid rgba(129, 140, 248, 0.55);
   border-radius: 999px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.18), rgba(244, 114, 182, 0.16));
+  color: inherit;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
-.button:hover { background: #e9e9e9; color: #000; }
+.button:hover {
+  transform: translateY(-1px);
+  border-color: #818cf8;
+  background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+  color: #050508;
+  box-shadow: 0 0 24px rgba(129, 140, 248, 0.4);
+}
 
 #toast {
   position: fixed;
@@ -42,10 +72,87 @@ body[data-theme="paper"] { background: #f2f2f2; }
   bottom: 24px;
   transform: translateX(-50%);
   max-width: min(640px, 92vw);
+  max-height: 70vh;
+  overflow-y: auto;
   padding: 12px 18px;
   border-radius: 10px;
   background: rgba(20, 20, 20, 0.88);
   color: #eee;
-  font: 13px/1.5 ui-monospace, Menlo, monospace;
+  font: clamp(12px, 2.8vw, 13px)/1.5 ui-monospace, Menlo, monospace;
 }
 #toast pre { margin-top: 8px; padding: 8px; background: #000; border-radius: 6px; white-space: pre-wrap; user-select: text; }
+
+#controls {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(15, 15, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+#controls.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+}
+body[data-theme="paper"] #controls {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.ctrl-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e9e9e9;
+  font: 12px/1 ui-monospace, Menlo, monospace;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+.ctrl-btn[hidden] { display: none; }
+.ctrl-btn:hover { background: rgba(129, 140, 248, 0.28); color: #fff; }
+body[data-theme="paper"] .ctrl-btn { color: #1a1a1f; }
+body[data-theme="paper"] .ctrl-btn:hover { background: rgba(79, 70, 229, 0.14); color: #000; }
+
+body.dragging::after {
+  content: "Drop photo to animate";
+  position: fixed;
+  inset: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #818cf8;
+  border-radius: 16px;
+  background: rgba(5, 5, 10, 0.72);
+  color: #e0f2fe;
+  font: 16px/1.4 ui-monospace, Menlo, monospace;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  #controls {
+    left: 50%;
+    right: auto;
+    bottom: 12px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    transform: translateX(-50%);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #controls.is-hidden {
+    transform: translate(-50%, 10px);
+  }
+  #controls::-webkit-scrollbar { display: none; }
+}
