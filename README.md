@@ -17,6 +17,9 @@ Breathe, blink, follow the cursor, export frames, save portable projects, and cu
 </div>
 
 ---
+## live demo
+
+**try it ** [https://animatedportrait.vercel.app](https://animatedportrait.vercel.app)
 
 ## Screenshots
 
