@@ -18,7 +18,7 @@
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
   const FONT = "'Courier New', ui-monospace, Menlo, monospace";
   const CHAR_ASPECT = 0.6;             // monospace glyph width ÷ height
-  const CHAR_SIZE = 9.5;               // character height in px: smaller = more detail
+  let charSize = 9.5;                  // character height in px: smaller = more detail
   const REVEAL_SECONDS = 3.4;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -26,8 +26,14 @@
   const ctx = canvas.getContext("2d");
 
   let settings = window.PORTRAIT_SETTINGS || {};
-  let theme = localStorage.getItem("ascii-theme") || "dark"; // "dark" | "paper"
+  const storage = {
+    get(key, fallback) { try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch (_) {} },
+  };
+  let theme = storage.get("ascii-theme", "dark"); // "dark" | "paper"
+  let motionEnabled = !reduceMotion && storage.get("ascii-motion", "true") !== "false";
   let image = null;
+  let portraitSource = window.PORTRAIT_SRC || "";
   let cells = [];        // every visible character of the portrait
   let grid = [];         // grid[row][col] -> cell or null
   let eyes = [];
@@ -83,7 +89,7 @@
     // Portrait fills the frame height and runs off the bottom edge, like a film close-up.
     const imgAspect = image.width / image.height;
     const portraitH = W >= H ? stage.h * (imgAspect > 1 ? 1.0 : 1.1) : Math.min(stage.h * 0.9, (stage.w * 0.96) / imgAspect);
-    rows = clamp(Math.round(portraitH / CHAR_SIZE), 40, 130);   // chunky but detailed characters
+    rows = clamp(Math.round(portraitH / charSize), 40, 180);   // chunky but detailed characters
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows; cellW = cellH * CHAR_ASPECT;
     offsetX = stage.x + (stage.w - cols * cellW) / 2;
@@ -317,6 +323,12 @@
   // Character + colour for every cell depend on the theme.
   function applyTheme() {
     document.body.dataset.theme = theme;
+    const themeButton = document.getElementById("theme-toggle");
+    if (themeButton) {
+      const paper = theme === "paper";
+      themeButton.textContent = paper ? "Dark mode" : "Paper mode";
+      themeButton.setAttribute("aria-pressed", String(paper));
+    }
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
       // High contrast: shadows thin out, skin and highlights become bright solid glyphs.
@@ -381,7 +393,7 @@
     requestAnimationFrame(frame);
     const W = window.innerWidth, H = window.innerHeight;
     const t = (now - startTime) / 1000;
-    const motion = calib && !calib.done ? 0 : reduceMotion ? 0.2 : 1;   // hold still during set-up
+    const motion = calib && !calib.done ? 0 : reduceMotion || !motionEnabled ? 0.2 : 1;   // hold still during set-up
     const dark = theme === "dark";
     const S = stage;
 
@@ -655,10 +667,14 @@
     const img = new Image();
     img.onload = () => {
       image = img;
+      portraitSource = src;
       if (newSettings) settings = newSettings;
       startTime = performance.now();
       build();
+      setToolbarEnabled(true);
+      if (welcome) welcome.hidden = true;
     };
+    img.onerror = () => showToast("Could not read this image. Try a JPG, PNG or WebP file.");
     img.src = src;
   }
 
@@ -669,22 +685,121 @@
   const showToast = (html) => { toast.innerHTML = html; toast.hidden = !html; };
 
   function loadFile(file) {
-    if (!file || !file.type.startsWith("image/")) return;
+    if (!file || !file.type.startsWith("image/")) {
+      showToast("Choose a JPG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      showToast("This image is larger than 20 MB. Choose a smaller photo for smoother performance.");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      // A new photo: keep the wind/clothing defaults, but eyes and hand are unknown until set up.
       const base = window.PORTRAIT_SETTINGS || {};
-      load(reader.result, { face: base.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.28 }, wind: base.wind });
-      if (welcome) welcome.hidden = true;
+      load(reader.result, {
+        face: base.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.28 },
+        wind: base.wind,
+        eyes: [],
+        body: [],
+        hand: [],
+        fingers: []
+      });
       showToast("Photo loaded. Press <b>C</b> and click your eyes and chin to switch on blinking and eye-tracking.");
       setTimeout(() => { if (!calib) showToast(""); }, 8000);
     };
+    reader.onerror = () => showToast("Could not read this image file.");
     reader.readAsDataURL(file);
   }
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
   const picker = document.getElementById("picker");
-  if (picker) picker.addEventListener("change", () => loadFile(picker.files[0]));
+  if (picker) picker.addEventListener("change", () => {
+    loadFile(picker.files[0]);
+    picker.value = "";
+  });
+
+  function setToolbarEnabled(enabled) {
+    ["setup-button", "debug-button", "replay-button", "save-frame-button", "save-project-button"]
+      .forEach((id) => { const el = document.getElementById(id); if (el) el.disabled = !enabled; });
+  }
+
+  function exportFrame() {
+    if (!image) return;
+    const dpr = canvas.width / window.innerWidth;
+    const out = document.createElement("canvas");
+    out.width = Math.round(stage.w * dpr);
+    out.height = Math.round(stage.h * dpr);
+    out.getContext("2d").drawImage(canvas, stage.x * dpr, stage.y * dpr, out.width, out.height, 0, 0, out.width, out.height);
+    const a = document.createElement("a");
+    a.download = `animated-ascii-portrait-${new Date().toISOString().slice(0, 10)}.png`;
+    a.href = out.toDataURL("image/png");
+    a.click();
+  }
+
+  function saveProject() {
+    if (!portraitSource) return;
+    const source = JSON.stringify(portraitSource);
+    const js = `// Generated by Animated ASCII Portrait Local Studio.\n` +
+      `window.PORTRAIT_SETTINGS = ${JSON.stringify(settings, null, 2)};\n\n` +
+      `window.PORTRAIT_SRC = ${source};\n`;
+    const url = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+    const a = document.createElement("a");
+    a.download = "my-portrait.js";
+    a.href = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("Portrait project downloaded as <b>my-portrait.js</b>.");
+  }
+
+  const themeButton = document.getElementById("theme-toggle");
+  if (themeButton) themeButton.addEventListener("click", () => {
+    theme = theme === "dark" ? "paper" : "dark";
+    storage.set("ascii-theme", theme);
+    applyTheme();
+  });
+
+  const detailSlider = document.getElementById("detail-slider");
+  const detailValue = document.getElementById("detail-value");
+  if (detailSlider) {
+    detailSlider.value = String(charSize);
+    detailSlider.addEventListener("input", () => {
+      charSize = Number(detailSlider.value);
+      if (detailValue) detailValue.value = `${charSize.toFixed(1)} px`;
+      if (image) build();
+    });
+  }
+
+  const motionToggle = document.getElementById("motion-toggle");
+  if (motionToggle) {
+    motionToggle.setAttribute("aria-pressed", String(motionEnabled));
+    motionToggle.textContent = motionEnabled ? "Motion on" : "Motion off";
+    motionToggle.addEventListener("click", () => {
+      if (reduceMotion) {
+        showToast("Motion is limited by your system accessibility preference.");
+        return;
+      }
+      motionEnabled = !motionEnabled;
+      storage.set("ascii-motion", String(motionEnabled));
+      motionToggle.setAttribute("aria-pressed", String(motionEnabled));
+      motionToggle.textContent = motionEnabled ? "Motion on" : "Motion off";
+    });
+  }
+
+  document.getElementById("setup-button")?.addEventListener("click", startCalib);
+  document.getElementById("debug-button")?.addEventListener("click", () => {
+    debug = !debug;
+    document.getElementById("debug-button")?.setAttribute("aria-pressed", String(debug));
+  });
+  document.getElementById("replay-button")?.addEventListener("click", () => { startTime = performance.now(); });
+  document.getElementById("save-frame-button")?.addEventListener("click", exportFrame);
+  document.getElementById("save-project-button")?.addEventListener("click", saveProject);
+
+  const helpDialog = document.getElementById("help-dialog");
+  document.getElementById("help-button")?.addEventListener("click", () => helpDialog?.showModal());
+  document.getElementById("close-help")?.addEventListener("click", () => helpDialog?.close());
+  helpDialog?.addEventListener("click", (event) => {
+    if (event.target === helpDialog) helpDialog.close();
+  });
 
   // ---------- Set-up mode (press C): click left eye, right eye, chin ----------
   let calib = null;
@@ -736,24 +851,23 @@
     ripples.push({ x: e.clientX, y: e.clientY, t: (performance.now() - startTime) / 1000 });
   });
   window.addEventListener("keydown", (e) => {
+    if (e.target instanceof HTMLInputElement) return;
     const k = e.key.toLowerCase();
-    if (k === "t") { theme = theme === "dark" ? "paper" : "dark"; localStorage.setItem("ascii-theme", theme); applyTheme(); }
-    if (k === "s") {   // save the current frame
-      const dpr = canvas.width / window.innerWidth;
-      const out = document.createElement("canvas");
-      out.width = Math.round(stage.w * dpr); out.height = Math.round(stage.h * dpr);
-      out.getContext("2d").drawImage(canvas, stage.x * dpr, stage.y * dpr, out.width, out.height, 0, 0, out.width, out.height);
-      const a = document.createElement("a");
-      a.download = "animated-ascii-portrait.png"; a.href = out.toDataURL("image/png"); a.click();
-    }
+    if (k === "t") { theme = theme === "dark" ? "paper" : "dark"; storage.set("ascii-theme", theme); applyTheme(); }
+    if (k === "s") exportFrame();
     if (k === "r") startTime = performance.now();
-    if (k === "d") debug = !debug;
+    if (k === "d") {
+      debug = !debug;
+      document.getElementById("debug-button")?.setAttribute("aria-pressed", String(debug));
+    }
     if (k === "c") startCalib();
     if (k === "escape" && calib) { calib = null; showToast(""); }
   });
   let resizeTimer;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(build, 150); });
 
+  applyTheme();
+  setToolbarEnabled(false);
   build();   // size the canvas right away, even before a photo is chosen
   if (window.PORTRAIT_SRC) load(window.PORTRAIT_SRC);
   else if (welcome) welcome.hidden = false;   // no photo yet: show the "choose a photo" screen
