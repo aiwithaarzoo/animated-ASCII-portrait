@@ -20,25 +20,6 @@ Breathe, blink, follow the cursor, export frames, save portable projects, and cu
 
 ## Screenshots
 
-<table>
-<tr>
-<td width="50%" align="center">
-
-**Welcome studio**
-
-<img src="img/mainpage.png" alt="Animated ASCII Portrait welcome studio" width="100%">
-
-</td>
-<td width="50%" align="center">
-
-**Photo loaded**
-
-<img src="img/addimg.png" alt="Animated ASCII Portrait with a loaded photo" width="100%">
-
-</td>
-</tr>
-</table>
-
 <p align="center">
   <img src="img/welcome-screen.png" alt="Professional welcome and control layout" width="49%">
   <img src="img/portrait-workspace.png" alt="Portrait workspace after image loading" width="49%">
